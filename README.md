@@ -29,6 +29,8 @@ ChatGPT 5.4 Pro.
 - git
 - podman
 - systemd
+- the Steam-enabled auth container from **[JokerGermany/HAFamilyLink](https://github.com/JokerGermany/HAFamilyLink)** (image `ghcr.io/jokergermany/familylink-auth:standalone`, used in step 4)
+
 This was written for [Home Assistant](https://www.home-assistant.io), but HA is only used for the Notifications.
 
 # 1. What this setup does
@@ -44,6 +46,12 @@ After logging in to Steam once, the container writes a file called:
 ```
 
 Your Home Assistant Python scripts then read that cookie file and use it for Steam API calls.
+
+### Why a fork of HAFamilyLink?
+
+The container is the auth service of [HAFamilyLink](https://github.com/noiwid/HAFamilyLink) (Google Family Link for Home Assistant), extended with a Steam login (`/api/steam/login`, `/api/steam/health`, `/api/steam/cookies`). Upstream declined the Steam part ([PR #106](https://github.com/noiwid/HAFamilyLink/pull/106): Steam is a separate platform and does not belong in a Family Link integration), so it lives in the fork [JokerGermany/HAFamilyLink](https://github.com/JokerGermany/HAFamilyLink). The fork is rebuilt automatically on top of the latest upstream version.
+
+The upstream image (`ghcr.io/noiwid/familylink-auth`) and the Home Assistant add-on do **not** contain the Steam login, so they do not work with these scripts.
 
 ---
 # 2. Folder layout
@@ -344,4 +352,5 @@ actions:
 mode: single
 ```
 ## Credits
+Steam login in the auth container: [JokerGermany/HAFamilyLink](https://github.com/JokerGermany/HAFamilyLink), based on [noiwid/HAFamilyLink](https://github.com/noiwid/HAFamilyLink).
 Thanks to [@xPaw](https://xpaw.me/) for [publishing the undocumented API](https://steamapi.xpaw.me/IParentalService)!
