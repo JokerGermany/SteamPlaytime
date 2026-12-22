@@ -1,3 +1,4 @@
+import re
 import sys
 import time
 import requests
@@ -165,14 +166,30 @@ def trigger_cookie_refresh():
     return True
 
 
+def parse_steam_json(response, step):
+    # Never put the query string in messages: it can contain the access token.
+    url = response.url.split("?", 1)[0]
+    title = re.search(r"<title[^>]*>(.*?)</title>", response.text, re.I | re.S)
+    info = f"URL: {url}, Content-Type: {response.headers.get('Content-Type', '-')}"
+    if title:
+        info += f", title: {' '.join(title.group(1).split())[:100]}"
+    elif not response.text.strip():
+        info += ", empty response"
+
+    if not response.ok:
+        raise RuntimeError(f"{step}: HTTP error {response.status_code} ({info})")
+    try:
+        return response.json()
+    except ValueError:
+        raise RuntimeError(f"{step}: Steam did not return JSON (HTTP {response.status_code}, {info})") from None
+
+
 def get_access_token(session):
     token_resp = session.get(
         "https://store.steampowered.com/pointssummary/ajaxgetasyncconfig",
         timeout=10
     )
-    token_resp.raise_for_status()
-
-    raw_json = token_resp.json()
+    raw_json = parse_steam_json(token_resp, "WebAPI-Token")
     access_token = None
 
     if isinstance(raw_json, dict):
@@ -194,9 +211,7 @@ def get_current_settings(session, access_token):
     )
 
     get_resp = session.get(get_url, timeout=10)
-    get_resp.raise_for_status()
-
-    current_settings = get_resp.json().get("response", {}).get("settings")
+    current_settings = parse_steam_json(get_resp, "GetParentalSettings").get("response", {}).get("settings")
     if not current_settings:
         raise RuntimeError("JSON response did not contain a 'settings' field.")
 
