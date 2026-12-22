@@ -353,7 +353,7 @@ def update_settings(change, title_key):
 def calculate_mask(start, end):
     """Return the bitmask Steam uses for a time window: one bit per half hour, starting at 00:00."""
     def to_bit(value):
-        hours, minutes = map(int, ("23:59" if value == "24:00" else value).split(":"))
+        hours, minutes = map(int, value.split(":"))
         return hours * 2 + (1 if minutes >= 30 else 0)
 
     try:

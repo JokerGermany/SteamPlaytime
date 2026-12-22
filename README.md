@@ -312,7 +312,8 @@ Days can be a range (`Su-Th`) or a list (`Mon,Wed`), only the first two letters 
 [If you want to confuse people, you can also use German abbreviations for the days of the week.]  
 
 Steam only knows half hours, so the times are rounded down to :00 or :30. This also applies to `steam_playtime_today.py`.  
-Use `00:00` as the end for midnight. If start and end are the same, the whole day is blocked.  
+Use `00:00` or `24:00` as the end for midnight, `23:59` is rounded down to 23:30.  
+`00:00 24:00` allows the whole day. If start and end are the same, the whole day is blocked.  
 ## Home Assistant
 ### How to add the script to HA
 you need to insert the following in the configuration.yaml:
