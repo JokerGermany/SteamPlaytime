@@ -17,7 +17,7 @@ The goal is simple:
 5. Use those cookies to call Steam parental control endpoints.
 
 This setup also works when `steamparental` is not present.  
-If Family View is enabled, the scripts will use `steamparental` automatically when available.
+The scripts only use the `steamLoginSecure` cookie, it contains the access token for the Steam API.
 
 # KI-Warning
 This was Vibe-coded because no capable human wrote it^^  
@@ -226,29 +226,93 @@ After a successful login, the browser should close and the cookie file should ex
 ls -lah /mnt/smarthome/homeassistant/config/steam-auth
 cat /mnt/smarthome/homeassistant/config/steam-auth/steam-state.json | head
 ```
-# How to Fill the variables.
-This is how to do it with Firefox, but you can ask the KI for other ways ;)
-## CHILD_STEAM_ID
-Go to https://store.steampowered.com/account/familymanagement => click on your childs account => parental controls
-Now look at the adressbar it should look like this
-https://store.steampowered.com/account/familymanagement/parentalcontrols/<CHILD_STEAM_ID>
 
-## HA_TOKEN
+---
+
+# 7. Install the scripts
+
+Copy all `.py` files and `steam_config.example.json` into one folder, somewhere in the Home Assistant config folder.  
+e.g. create a folder scripts. I will use `/config/scripts` in this README! On the host this is `/mnt/smarthome/homeassistant/config/scripts`.
+
+| File | What it does |
+|---|---|
+| `steam_playtime_today.py` | sets the time for today only |
+| `steam_playtime_week.py` | sets the weekly schedule |
+| `steam_common.py` | shared code, both scripts need it |
+| `steam_config.example.json` | template for your settings, see step 8 |
+
+**DON'T SAVE THE SCRIPTS TO python_scripts. SCRIPTS IN THIS FOLDER ARE RESTRICTED!**  
+**DON'T SAVE THEM TO www EITHER. HOME ASSISTANT SERVES THIS FOLDER WITHOUT A LOGIN, AND THE SETTINGS CONTAIN YOUR TOKEN!**
+
+# 8. Configure the scripts
+
+All settings are in one file: `steam_config.json`, in the same folder as the scripts. You don't have to edit the scripts.
+
+```bash
+cd /mnt/smarthome/homeassistant/config/scripts
+cp steam_config.example.json steam_config.json
+chmod 600 steam_config.json
+nano steam_config.json
+```
+
+| Option | Default | What it does |
+|---|---|---|
+| `child_steam_id` | **required** | SteamID64 of your child, see below |
+| `ha_token` | **required** | long-lived access token of Home Assistant, see below |
+| `ha_notify_service` | **required** | where to send the notifications, written with a slash: `notify/matrix_xxx` |
+| `ha_url` | `http://127.0.0.1:58123` | address of Home Assistant. Check the port, normally Home Assistant uses 8123 |
+| `language` | `en` | language of the messages, `en` or `de` |
+| `success_messages` | `true` | `false` = only send errors |
+| `cookie_file` | `/config/steam-auth/steam-state.json` | the cookie file from step 6, as the scripts see it |
+| `login_refresh_url` | `http://127.0.0.1:8099/api/steam/login` | login endpoint of the auth container |
+| `login_refresh_timeout` | `360` | how many seconds to wait for the login |
+| `login_retry_wait_seconds` | `5` | pause after the login before the next try |
+| `max_login_refresh_attempts` | `1` | how often to log in again if something fails, `0` = never |
+
+If an option with a default is missing, the default is used.  
+The scripts read the file on every start, so you don't have to restart Home Assistant after a change.  
+`steam_config.json` is in the `.gitignore`: your token is not committed, and `git pull` does not touch your settings.
+
+This is how to find the values with Firefox, but you can ask the KI for other ways ;)
+## child_steam_id
+Go to https://store.steampowered.com/account/familymanagement => click on your childs account => parental controls  
+Now look at the adressbar it should look like this  
+`https://store.steampowered.com/account/familymanagement/parentalcontrols/<child_steam_id>`
+
+## ha_token
 Click in HA on your Name, then on the Tab Security, then on create Token.
+
+## Test it
+This really sets the time for today, so use the times you want:
+```bash
+python3 /config/scripts/steam_playtime_today.py 11:30 20:00
+```
+If Home Assistant runs in a container, run it in there, e.g. `podman exec homeassistant python3 /config/scripts/steam_playtime_today.py 11:30 20:00`.  
+The script prints what it did or what is wrong, and sends the same message to Home Assistant.
+
+# Upgrading from the old scripts
+The settings used to be at the top of every script. To switch to `steam_config.json`:
+
+1. Create `steam_config.json` as in step 8 **before** you overwrite the old scripts, and copy your values. The options have the same names as before, just in lower case (`HA_TOKEN` is now `ha_token`). Only `STEAM_ID_KIND` from the German scripts is now `child_steam_id`.
+2. Replace the scripts and copy `steam_common.py` next to them.
+3. The `_german` scripts are gone. If you used them, delete them, remove `_german` from your shell commands and set `"language": "de"`.
+
 # Home Assistant
-## Where to save the script when using with HA
-Somewhere in the HomeAssistant config folder.  
-**DON'T SAVE THE SCRIPT TO python_scripts. SCRIPTS IN THIS FOLDER ARE RESTRICTED!**  
-e.g. create a folder scripts. I will use scripts in this README!
 ## How to use in HA
 https://www.home-assistant.io/integrations/shell_command#examples
+
+Home Assistant stops every shell command after 60 seconds, no matter what `login_refresh_timeout` says. If the Steam login takes longer, e.g. because you have to log in by hand, you get no result message. Then log in as in step 6 and start the script again.
 # steam_playtime_week.py
 ## What paramenters do the script Accept:
 MILITARY TIME!  
 Example:  
-`python3 steam_playtime_week.py Su-Th 09:00 - 20:30 Fri-Sat 09:00 - 22:30`  
-(Additional blocks can be added, e.g., `Su-Th 09:00 - 20:30 Fri 09:00 - 22:30 Sat 10:00 - 23:00`, as long as they are always in sets of three).  
+`python3 steam_playtime_week.py Su-Th 09:00 20:30 Fri-Sat 09:00 22:30`  
+(Additional blocks can be added, e.g., `Su-Th 09:00 20:30 Fri 09:00 22:30 Sat 10:00 23:00`, as long as they are always in sets of three: days, start, end).  
+Days can be a range (`Su-Th`) or a list (`Mon,Wed`), only the first two letters of a day count. Days that are not listed are blocked.  
 [If you want to confuse people, you can also use German abbreviations for the days of the week.]  
+
+Steam only knows half hours, so the times are rounded down to :00 or :30. This also applies to `steam_playtime_today.py`.  
+Use `00:00` as the end for midnight. If start and end are the same, the whole day is blocked.  
 ## Home Assistant
 ### How to add the script to HA
 you need to insert the following in the configuration.yaml:
@@ -295,7 +359,7 @@ Only overwrites the time for today.
 ## What paramenters do the script Accept:
 MILITARY TIME!  
 Example:  
-`python3 steam_playtime_today.py HH:MM HH:MM 
+`python3 steam_playtime_today.py HH:MM HH:MM`
 ## Home Assistant
 ### How to add the script to HA
 you need to insert the following in the configuration.yaml:

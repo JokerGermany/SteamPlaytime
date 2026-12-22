@@ -1,0 +1,4 @@
+# Your settings, contains the Home Assistant token
+steam_config.json
+
+__pycache__/
