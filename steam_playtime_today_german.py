@@ -1,9 +1,11 @@
+import base64
 import re
 import sys
 import time
 import requests
 import json
 from pathlib import Path
+from urllib.parse import unquote
 from datetime import datetime, timedelta
 
 # ==========================================
@@ -185,21 +187,18 @@ def parse_steam_json(response, step):
 
 
 def get_access_token(session):
-    token_resp = session.get(
-        "https://store.steampowered.com/pointssummary/ajaxgetasyncconfig",
-        timeout=10
-    )
-    raw_json = parse_steam_json(token_resp, "WebAPI-Token")
-    access_token = None
+    # Der JWT in steamLoginSecure ("<steamid>||<jwt>") ist selbst ein gültiger WebAPI-Token.
+    cookie = session.cookies.get("steamLoginSecure", domain="store.steampowered.com") or ""
+    try:
+        access_token = unquote(cookie).split("||", 1)[1]
+        payload = access_token.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        expires = int(json.loads(base64.urlsafe_b64decode(payload))["exp"])
+    except (IndexError, KeyError, TypeError, ValueError):
+        raise RuntimeError("Token in steamLoginSecure ist nicht lesbar.") from None
 
-    if isinstance(raw_json, dict):
-        if "data" in raw_json and isinstance(raw_json["data"], dict):
-            access_token = raw_json["data"].get("webapi_token")
-        if not access_token:
-            access_token = raw_json.get("webapi_token")
-
-    if not access_token:
-        raise RuntimeError("Konnte keinen WebAPI-Token generieren. Cookie/Session ist eventuell abgelaufen.")
+    if expires <= time.time() + 60:
+        raise RuntimeError("Token in steamLoginSecure ist abgelaufen.")
 
     return access_token
 
