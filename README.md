@@ -407,7 +407,7 @@ actions:
         {% set is_w = (start_idx <= today_idx <= end_idx) if (start_idx <= end_idx) else (today_idx >= start_idx or today_idx <= end_idx) %}
         {% set is_werktags = is_w if start_idx != -1 else false %}
 
-        {{ states('input_datetime.kid_good_night_alarm_WorkingDays') if is_werktags else states('input_datetime.kid_good_night_alarm_WorkingDays') }}
+        {{ states('input_datetime.kid_good_night_alarm_WorkingDays') if is_werktags else states('input_datetime.kid_good_night_alarm_notWorkingDays') }}
 
       current_time: "{{ states('input_datetime.kid_good_night_alarm_today_evening') }}"
 
