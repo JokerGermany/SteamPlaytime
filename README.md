@@ -25,6 +25,8 @@ I used perplexity KI.
 The modell was  
 Gemini 3.1 Pro  
 ChatGPT 5.4 Pro.
+For the December patch Claude Opus 5.6 was used.
+
 # Dependencies
 - git
 - podman
